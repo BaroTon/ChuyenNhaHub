@@ -20,5 +20,12 @@ export const seedData: AppData = {
   budget: {
     monthlyIncomeTarget: 0,
     monthlyExpenseBudget: 0,
+    categoryBudgets: {},
   },
+  accounts: [
+    { id: crypto.randomUUID(), name: 'Tiền mặt', type: 'cash' },
+    { id: crypto.randomUUID(), name: 'Ngân hàng', type: 'bank' },
+  ],
+  recurringRules: [],
+  goals: [],
 }

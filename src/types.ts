@@ -7,6 +7,8 @@ export interface Transaction {
   category: string
   date: string // ISO yyyy-MM-dd
   note?: string
+  accountId?: string
+  recurringRuleId?: string
 }
 
 export type EventCategory = 'payment' | 'moving' | 'utility' | 'other'
@@ -19,6 +21,7 @@ export interface TimelineEvent {
   amount?: number
   done: boolean
   note?: string
+  contractId?: string
 }
 
 export type ChecklistCategory = 'phong-khach' | 'phong-ngu' | 'nha-bep' | 'phong-tam' | 'giay-to' | 'khac'
@@ -40,6 +43,7 @@ export interface Contract {
   depositAmount: number
   depositRefunded: boolean
   note?: string
+  rentDueDay?: number // ngày trong tháng phải đóng tiền nhà, 1-28
 }
 
 export interface UtilityReading {
@@ -57,6 +61,34 @@ export interface UtilityReading {
 export interface Budget {
   monthlyIncomeTarget: number
   monthlyExpenseBudget: number
+  categoryBudgets: Record<string, number>
+}
+
+export type AccountType = 'cash' | 'bank' | 'ewallet' | 'other'
+
+export interface Account {
+  id: string
+  name: string
+  type: AccountType
+}
+
+export interface RecurringRule {
+  id: string
+  type: TransactionType
+  amount: number
+  category: string
+  dayOfMonth: number // 1-28
+  accountId?: string
+  note?: string
+  active: boolean
+}
+
+export interface Goal {
+  id: string
+  name: string
+  targetAmount: number
+  savedAmount: number
+  deadline?: string
 }
 
 export interface AppData {
@@ -66,6 +98,9 @@ export interface AppData {
   contracts: Contract[]
   utilities: UtilityReading[]
   budget: Budget
+  accounts: Account[]
+  recurringRules: RecurringRule[]
+  goals: Goal[]
 }
 
 export const CHECKLIST_CATEGORY_LABEL: Record<ChecklistCategory, string> = {
@@ -81,6 +116,13 @@ export const EVENT_CATEGORY_LABEL: Record<EventCategory, string> = {
   payment: 'Thanh toán',
   moving: 'Chuyển nhà',
   utility: 'Điện nước',
+  other: 'Khác',
+}
+
+export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {
+  cash: 'Tiền mặt',
+  bank: 'Ngân hàng',
+  ewallet: 'Ví điện tử',
   other: 'Khác',
 }
 

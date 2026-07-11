@@ -7,6 +7,7 @@ import Transactions from './pages/Transactions'
 import Timeline from './pages/Timeline'
 import Checklist from './pages/Checklist'
 import Contracts from './pages/Contracts'
+import Budget from './pages/Budget'
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
               <Route path="/timeline" element={<Timeline />} />
               <Route path="/checklist" element={<Checklist />} />
               <Route path="/contracts" element={<Contracts />} />
+              <Route path="/budget" element={<Budget />} />
             </Route>
           </Routes>
         </BrowserRouter>

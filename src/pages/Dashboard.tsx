@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { TrendingUp, TrendingDown, Wallet, PiggyBank } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { TrendingUp, TrendingDown, Wallet, PiggyBank, Target } from 'lucide-react'
 import {
   ResponsiveContainer,
   AreaChart,
@@ -17,19 +17,31 @@ import { useData } from '../contexts/DataContext'
 import Card from '../components/Card'
 import KpiCard from '../components/KpiCard'
 import ProgressBar from '../components/ProgressBar'
+import MonthPicker from '../components/MonthPicker'
 import { formatCurrency, formatDate, daysUntil } from '../lib/format'
 
 const PIE_COLORS = ['#8b5cf6', '#6366f1', '#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#ec4899']
 
+function currentMonthKey() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+}
+
 export default function Dashboard() {
   const { data } = useData()
-  const { transactions, checklist, events, budget } = data
+  const { transactions, checklist, events, budget, goals } = data
+  const [monthFilter, setMonthFilter] = useState(currentMonthKey())
+
+  const periodTransactions = useMemo(
+    () => (monthFilter ? transactions.filter((t) => t.date.startsWith(monthFilter)) : transactions),
+    [transactions, monthFilter],
+  )
 
   const totals = useMemo(() => {
-    const income = transactions.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0)
-    const expense = transactions.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
+    const income = periodTransactions.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0)
+    const expense = periodTransactions.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
     return { income, expense, balance: income - expense }
-  }, [transactions])
+  }, [periodTransactions])
 
   const monthlyTrend = useMemo(() => {
     const map = new Map<string, { month: string; income: number; expense: number }>()
@@ -45,12 +57,17 @@ export default function Dashboard() {
 
   const expenseByCategory = useMemo(() => {
     const map = new Map<string, number>()
-    for (const t of transactions) {
+    for (const t of periodTransactions) {
       if (t.type !== 'expense') continue
       map.set(t.category, (map.get(t.category) ?? 0) + t.amount)
     }
     return Array.from(map.entries()).map(([name, value]) => ({ name, value }))
-  }, [transactions])
+  }, [periodTransactions])
+
+  const categoryBudgetEntries = useMemo(
+    () => Object.entries(budget.categoryBudgets).filter(([, amount]) => amount > 0),
+    [budget.categoryBudgets],
+  )
 
   const checklistProgress = checklist.length
     ? Math.round((checklist.filter((c) => c.done).length / checklist.length) * 100)
@@ -69,11 +86,14 @@ export default function Dashboard() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-[26px] font-semibold tracking-tight text-[#1c1c1e] dark:text-white">Tổng quan</h1>
-        <p className="mt-1 text-[14px] text-[#3c3c43]/55 dark:text-white/45">
-          Theo dõi tài chính & tiến độ chuyển nhà của bạn
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-[26px] font-semibold tracking-tight text-[#1c1c1e] dark:text-white">Tổng quan</h1>
+          <p className="mt-1 text-[14px] text-[#3c3c43]/55 dark:text-white/45">
+            Theo dõi tài chính & tiến độ chuyển nhà của bạn
+          </p>
+        </div>
+        <MonthPicker value={monthFilter} onChange={setMonthFilter} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -148,6 +168,32 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      {categoryBudgetEntries.length > 0 && (
+        <Card>
+          <h2 className="mb-4 text-[15px] font-semibold text-[#1c1c1e] dark:text-white">Ngân sách theo danh mục</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {categoryBudgetEntries.map(([cat, limit]) => {
+              const spent = periodTransactions
+                .filter((t) => t.type === 'expense' && t.category === cat)
+                .reduce((s, t) => s + t.amount, 0)
+              const pct = (spent / limit) * 100
+              return (
+                <div key={cat}>
+                  <ProgressBar
+                    value={pct}
+                    tone={pct > 100 ? 'negative' : pct > 80 ? 'warning' : 'accent'}
+                    label={cat}
+                  />
+                  <p className="mt-1.5 text-[12px] text-[#3c3c43]/50 dark:text-white/40">
+                    {formatCurrency(spent)} / {formatCurrency(limit)}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card>
           <h2 className="mb-4 text-[15px] font-semibold text-[#1c1c1e] dark:text-white">Tiến độ chuyển nhà</h2>
@@ -193,6 +239,27 @@ export default function Dashboard() {
           )}
         </Card>
       </div>
+
+      {goals.length > 0 && (
+        <Card>
+          <h2 className="mb-4 flex items-center gap-2 text-[15px] font-semibold text-[#1c1c1e] dark:text-white">
+            <Target size={16} /> Mục tiêu tiết kiệm
+          </h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {goals.map((g) => {
+              const pct = g.targetAmount > 0 ? (g.savedAmount / g.targetAmount) * 100 : 0
+              return (
+                <div key={g.id}>
+                  <ProgressBar value={pct} tone="positive" label={g.name} />
+                  <p className="mt-1.5 text-[12px] text-[#3c3c43]/50 dark:text-white/40">
+                    {formatCurrency(g.savedAmount)} / {formatCurrency(g.targetAmount)}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+      )}
     </div>
   )
 }

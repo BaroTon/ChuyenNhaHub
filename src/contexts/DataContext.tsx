@@ -1,5 +1,16 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import type { AppData, Transaction, TimelineEvent, ChecklistItem, Contract, UtilityReading, Budget } from '../types'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import type {
+  AppData,
+  Transaction,
+  TimelineEvent,
+  ChecklistItem,
+  Contract,
+  UtilityReading,
+  Budget,
+  Account,
+  RecurringRule,
+  Goal,
+} from '../types'
 import { seedData } from '../seed'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { fetchAllData, repo } from '../lib/supabaseRepo'
@@ -38,7 +49,16 @@ interface DataContextValue {
   updateUtility: (id: string, u: Partial<UtilityReading>) => void
   deleteUtility: (id: string) => void
   updateBudget: (b: Partial<Budget>) => void
+  addAccount: (a: Omit<Account, 'id'>) => void
+  deleteAccount: (id: string) => void
+  addRecurringRule: (r: Omit<RecurringRule, 'id'>) => void
+  updateRecurringRule: (id: string, r: Partial<RecurringRule>) => void
+  deleteRecurringRule: (id: string) => void
+  addGoal: (g: Omit<Goal, 'id'>) => void
+  updateGoal: (id: string, g: Partial<Goal>) => void
+  deleteGoal: (id: string) => void
   exportJson: () => void
+  exportTransactionsCsv: () => void
   importJson: (file: File) => Promise<void>
   resetData: () => void
 }
@@ -49,14 +69,47 @@ function uid() {
   return crypto.randomUUID()
 }
 
+function pad2(n: number) {
+  return String(n).padStart(2, '0')
+}
+
+function daysInMonth(year: number, month1to12: number) {
+  return new Date(year, month1to12, 0).getDate()
+}
+
+function currentMonthDate(dayOfMonth: number) {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = now.getMonth() + 1
+  const day = Math.min(Math.max(1, dayOfMonth), daysInMonth(year, month))
+  return `${year}-${pad2(month)}-${pad2(day)}`
+}
+
+function currentMonthKey() {
+  const now = new Date()
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`
+}
+
 // Guards against React StrictMode's double effect invocation in dev, which
 // would otherwise fire two concurrent seed inserts before either completes.
 let seedInFlight: Promise<ChecklistItem[]> | null = null
+
+// Guards the recurring-transaction / rent-reminder auto-generation below
+// against the same double-invocation race: without this, two concurrent
+// runs can both pass the "does it already exist" check before either has
+// finished inserting, creating duplicate rows.
+const autoGenKeysStarted = new Set<string>()
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(loadLocalData)
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [cloudError, setCloudError] = useState<string | null>(null)
+  const dataRef = useRef(data)
+  const autoGenRanRef = useRef(false)
+
+  useEffect(() => {
+    dataRef.current = data
+  }, [data])
 
   useEffect(() => {
     if (!isSupabaseConfigured) return
@@ -91,6 +144,87 @@ export function DataProvider({ children }: { children: ReactNode }) {
     console.error(err)
     setCloudError(err instanceof Error ? err.message : 'Đã xảy ra lỗi khi đồng bộ với Supabase')
   }
+
+  // Tự động sinh giao dịch định kỳ (tiền nhà, internet...) và nhắc đóng tiền nhà
+  // hằng tháng dựa trên hợp đồng, chạy 1 lần sau khi dữ liệu đã tải xong.
+  useEffect(() => {
+    if (loading || autoGenRanRef.current) return
+    autoGenRanRef.current = true
+
+    async function run() {
+      const current = dataRef.current
+      const monthKey = currentMonthKey()
+
+      for (const rule of current.recurringRules) {
+        if (!rule.active) continue
+        const alreadyExists = current.transactions.some(
+          (t) => t.recurringRuleId === rule.id && t.date.startsWith(monthKey),
+        )
+        if (alreadyExists) continue
+
+        const genKey = `tx:${rule.id}:${monthKey}`
+        if (autoGenKeysStarted.has(genKey)) continue
+        autoGenKeysStarted.add(genKey)
+
+        const newTx: Omit<Transaction, 'id'> = {
+          type: rule.type,
+          amount: rule.amount,
+          category: rule.category,
+          date: currentMonthDate(rule.dayOfMonth),
+          note: rule.note,
+          accountId: rule.accountId,
+          recurringRuleId: rule.id,
+        }
+
+        if (isSupabaseConfigured) {
+          try {
+            const created = await repo.addTransaction(newTx)
+            setData((d) => ({ ...d, transactions: [created, ...d.transactions] }))
+          } catch (err) {
+            reportError(err)
+          }
+        } else {
+          setData((d) => ({ ...d, transactions: [{ ...newTx, id: uid() }, ...d.transactions] }))
+        }
+      }
+
+      for (const contract of current.contracts) {
+        if (!contract.monthlyRent || contract.monthlyRent <= 0) continue
+        const alreadyExists = current.events.some(
+          (e) => e.contractId === contract.id && e.date.startsWith(monthKey),
+        )
+        if (alreadyExists) continue
+
+        const genKey = `event:${contract.id}:${monthKey}`
+        if (autoGenKeysStarted.has(genKey)) continue
+        autoGenKeysStarted.add(genKey)
+
+        const dueDay = contract.rentDueDay ?? Number(contract.startDate.slice(8, 10)) ?? 1
+        const [year, month] = monthKey.split('-')
+        const newEvent: Omit<TimelineEvent, 'id'> = {
+          title: `Đóng tiền nhà tháng ${month}/${year}`,
+          date: currentMonthDate(dueDay),
+          category: 'payment',
+          amount: contract.monthlyRent,
+          done: false,
+          contractId: contract.id,
+        }
+
+        if (isSupabaseConfigured) {
+          try {
+            const created = await repo.addEvent(newEvent)
+            setData((d) => ({ ...d, events: [created, ...d.events] }))
+          } catch (err) {
+            reportError(err)
+          }
+        } else {
+          setData((d) => ({ ...d, events: [{ ...newEvent, id: uid() }, ...d.events] }))
+        }
+      }
+    }
+
+    run()
+  }, [loading])
 
   const value: DataContextValue = {
     data,
@@ -204,12 +338,90 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (isSupabaseConfigured) repo.updateBudget(b).catch(reportError)
     },
 
+    addAccount: (a) => {
+      if (isSupabaseConfigured) {
+        repo
+          .addAccount(a)
+          .then((created) => setData((d) => ({ ...d, accounts: [...d.accounts, created] })))
+          .catch(reportError)
+      } else {
+        setData((d) => ({ ...d, accounts: [...d.accounts, { ...a, id: uid() }] }))
+      }
+    },
+    deleteAccount: (id) => {
+      setData((d) => ({ ...d, accounts: d.accounts.filter((x) => x.id !== id) }))
+      if (isSupabaseConfigured) repo.deleteAccount(id).catch(reportError)
+    },
+
+    addRecurringRule: (r) => {
+      if (isSupabaseConfigured) {
+        repo
+          .addRecurringRule(r)
+          .then((created) => setData((d) => ({ ...d, recurringRules: [...d.recurringRules, created] })))
+          .catch(reportError)
+      } else {
+        setData((d) => ({ ...d, recurringRules: [...d.recurringRules, { ...r, id: uid() }] }))
+      }
+    },
+    updateRecurringRule: (id, r) => {
+      setData((d) => ({ ...d, recurringRules: d.recurringRules.map((x) => (x.id === id ? { ...x, ...r } : x)) }))
+      if (isSupabaseConfigured) repo.updateRecurringRule(id, r).catch(reportError)
+    },
+    deleteRecurringRule: (id) => {
+      setData((d) => ({ ...d, recurringRules: d.recurringRules.filter((x) => x.id !== id) }))
+      if (isSupabaseConfigured) repo.deleteRecurringRule(id).catch(reportError)
+    },
+
+    addGoal: (g) => {
+      if (isSupabaseConfigured) {
+        repo
+          .addGoal(g)
+          .then((created) => setData((d) => ({ ...d, goals: [...d.goals, created] })))
+          .catch(reportError)
+      } else {
+        setData((d) => ({ ...d, goals: [...d.goals, { ...g, id: uid() }] }))
+      }
+    },
+    updateGoal: (id, g) => {
+      setData((d) => ({ ...d, goals: d.goals.map((x) => (x.id === id ? { ...x, ...g } : x)) }))
+      if (isSupabaseConfigured) repo.updateGoal(id, g).catch(reportError)
+    },
+    deleteGoal: (id) => {
+      setData((d) => ({ ...d, goals: d.goals.filter((x) => x.id !== id) }))
+      if (isSupabaseConfigured) repo.deleteGoal(id).catch(reportError)
+    },
+
     exportJson: () => {
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
       a.download = `movehome-backup-${new Date().toISOString().slice(0, 10)}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+    },
+    exportTransactionsCsv: () => {
+      const accountName = (id?: string) => data.accounts.find((a) => a.id === id)?.name ?? ''
+      const header = ['Ngày', 'Loại', 'Danh mục', 'Số tiền', 'Ví', 'Ghi chú']
+      const rows = [...data.transactions]
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((t) => [
+          t.date,
+          t.type === 'income' ? 'Thu' : 'Chi',
+          t.category,
+          String(t.amount),
+          accountName(t.accountId),
+          t.note ?? '',
+        ])
+      const csv = [header, ...rows]
+        .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+        .join('\r\n')
+      // ﻿: BOM để Excel nhận đúng UTF-8 (không bị lỗi font tiếng Việt)
+      const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `thu-chi-${new Date().toISOString().slice(0, 10)}.csv`
       a.click()
       URL.revokeObjectURL(url)
     },

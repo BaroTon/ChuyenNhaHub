@@ -18,7 +18,7 @@ export default function ProgressBar({ value, tone = 'accent', label }: ProgressB
       {label && (
         <div className="mb-1.5 flex items-center justify-between text-[12px] text-[#3c3c43]/55 dark:text-white/45">
           <span>{label}</span>
-          <span>{Math.round(clamped)}%</span>
+          <span>{Math.round(Math.max(0, value))}%</span>
         </div>
       )}
       <div className="h-2 w-full overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]">
