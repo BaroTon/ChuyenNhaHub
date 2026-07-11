@@ -120,7 +120,7 @@ export default function Dashboard() {
                   className="text-[#3c3c43]/50 dark:text-white/40"
                   tickFormatter={(v) => `${(v / 1_000_000).toFixed(0)}tr`}
                 />
-                <Tooltip formatter={(v: number) => formatCurrency(v)} contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 4px 16px rgba(0,0,0,0.12)' }} />
+                <Tooltip formatter={(v) => formatCurrency(Number(v))} contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 4px 16px rgba(0,0,0,0.12)' }} />
                 <Area type="monotone" dataKey="income" name="Thu" stroke="#10b981" fill="url(#income)" strokeWidth={2} />
                 <Area type="monotone" dataKey="expense" name="Chi" stroke="#ef4444" fill="url(#expense)" strokeWidth={2} />
               </AreaChart>
@@ -140,7 +140,7 @@ export default function Dashboard() {
                     <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip formatter={(v: number) => formatCurrency(v)} />
+                <Tooltip formatter={(v) => formatCurrency(Number(v))} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
               </PieChart>
             </ResponsiveContainer>
