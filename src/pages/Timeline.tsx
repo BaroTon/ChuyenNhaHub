@@ -3,7 +3,7 @@ import { Plus, Trash2, Check } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
 import Card from '../components/Card'
 import { formatCurrency, formatDate, daysUntil } from '../lib/format'
-import { inputClass, labelClass, primaryButtonClass } from '../lib/ui'
+import { inputClass, labelClass, primaryButtonClass, optionClass } from '../lib/ui'
 import { EVENT_CATEGORY_LABEL, type EventCategory } from '../types'
 
 export default function Timeline() {
@@ -60,7 +60,7 @@ export default function Timeline() {
               <label className={labelClass}>Loại</label>
               <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value as EventCategory)}>
                 {Object.entries(EVENT_CATEGORY_LABEL).map(([k, v]) => (
-                  <option key={k} value={k}>
+                  <option key={k} value={k} className={optionClass}>
                     {v}
                   </option>
                 ))}

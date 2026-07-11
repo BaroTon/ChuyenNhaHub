@@ -8,3 +8,7 @@ export const primaryButtonClass =
 
 export const ghostButtonClass =
   'rounded-lg border border-black/[0.08] px-3 py-2 text-[13px] font-medium text-[#3c3c43]/70 transition-colors hover:bg-black/[0.04] dark:border-white/[0.1] dark:text-white/60 dark:hover:bg-white/[0.06]'
+
+// Native <option> popups are OS-rendered but still honor color/background-color
+// set on the DOM node, so this keeps the dropdown list in sync with the app's theme.
+export const optionClass = 'bg-white text-[#1c1c1e] dark:bg-[#1c1c1e] dark:text-white'

@@ -49,6 +49,10 @@ function uid() {
   return crypto.randomUUID()
 }
 
+// Guards against React StrictMode's double effect invocation in dev, which
+// would otherwise fire two concurrent seed inserts before either completes.
+let seedInFlight: Promise<ChecklistItem[]> | null = null
+
 export function DataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(loadLocalData)
   const [loading, setLoading] = useState(isSupabaseConfigured)
@@ -66,8 +70,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
           remote.utilities.length === 0
 
         if (isBrandNew) {
-          const seeded = await Promise.all(seedData.checklist.map((c) => repo.addChecklistItem(c)))
-          remote.checklist = seeded
+          if (!seedInFlight) {
+            seedInFlight = Promise.all(seedData.checklist.map((c) => repo.addChecklistItem(c)))
+          }
+          remote.checklist = await seedInFlight
         }
 
         setData(remote)

@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
 import Card from '../components/Card'
 import ProgressBar from '../components/ProgressBar'
-import { inputClass, primaryButtonClass } from '../lib/ui'
+import { inputClass, primaryButtonClass, optionClass } from '../lib/ui'
 import { CHECKLIST_CATEGORY_LABEL, type ChecklistCategory } from '../types'
 
 const CATEGORIES = Object.keys(CHECKLIST_CATEGORY_LABEL) as ChecklistCategory[]
@@ -57,7 +57,7 @@ export default function Checklist() {
           <div className="w-full sm:w-56">
             <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value as ChecklistCategory)}>
               {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
+                <option key={c} value={c} className={optionClass}>
                   {CHECKLIST_CATEGORY_LABEL[c]}
                 </option>
               ))}

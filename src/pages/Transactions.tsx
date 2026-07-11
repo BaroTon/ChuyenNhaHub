@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useData } from '../contexts/DataContext'
 import Card from '../components/Card'
 import { formatCurrency, formatDate } from '../lib/format'
-import { inputClass, labelClass, primaryButtonClass } from '../lib/ui'
+import { inputClass, labelClass, primaryButtonClass, optionClass } from '../lib/ui'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, type TransactionType } from '../types'
 
 export default function Transactions() {
@@ -81,7 +81,7 @@ export default function Transactions() {
               <label className={labelClass}>Danh mục</label>
               <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)}>
                 {categories.map((c) => (
-                  <option key={c} value={c}>
+                  <option key={c} value={c} className={optionClass}>
                     {c}
                   </option>
                 ))}
