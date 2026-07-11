@@ -1,32 +1,45 @@
-# React + TypeScript + Vite
+# Chuyển Nhà Hub
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Web app cá nhân để quản lý **thu chi hằng tháng** và **chuyển nhà** dành cho người thuê nhà — kết hợp dashboard tài chính kiểu Money Lover/YNAB với checklist đồ đạc, quản lý hợp đồng thuê và điện nước trong cùng một chỗ.
 
-Currently, two official plugins are available:
+## Tính năng
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Dashboard** — KPI thu/chi/số dư, biểu đồ dòng tiền theo tháng, chi tiêu theo danh mục, tiến độ chuyển nhà, mục tiêu tiết kiệm. Có bộ lọc theo tháng.
+- **Thu chi** — Thêm/sửa/xoá giao dịch, gán ví (tiền mặt/ngân hàng/ví điện tử), lọc theo tháng hoặc loại thu/chi.
+- **Lịch & Nhắc hạn** — Theo dõi các mốc thanh toán, việc cần làm khi chuyển nhà, đánh dấu hoàn thành.
+- **Checklist đồ đạc** — Danh sách đồ đạc cần chuẩn bị, phân theo phòng, theo dõi % hoàn thành.
+- **Hợp đồng & Điện nước** — Lưu thông tin hợp đồng thuê nhà, tiền cọc; tính hoá đơn điện nước từ chỉ số cũ/mới.
+- **Ngân sách & Tự động hoá** — Đặt ngân sách tháng (tổng và theo từng danh mục), giao dịch định kỳ tự động tạo hằng tháng (VD: tiền nhà), nhắc đóng tiền nhà tự động từ hợp đồng, mục tiêu tiết kiệm.
+- **Xuất dữ liệu** — Xuất thu chi ra CSV (mở bằng Excel/Google Sheets) hoặc backup toàn bộ dữ liệu ra JSON, nhập lại khi cần.
+- **Dark/Light mode**, **PWA** (cài lên điện thoại như app thật, dùng offline).
 
-## React Compiler
+## Lưu trữ dữ liệu
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Dữ liệu đồng bộ qua **Supabase** (Postgres) nếu được cấu hình; nếu không, app tự động chuyển sang lưu trong `localStorage` của trình duyệt — vẫn dùng được đầy đủ tính năng, chỉ không đồng bộ nhiều thiết bị.
 
-## Expanding the Oxlint configuration
+## Bắt đầu
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+### Kết nối Supabase (tuỳ chọn, để đồng bộ đa thiết bị)
+
+Xem hướng dẫn chi tiết ở [supabase/README.md](supabase/README.md). Tóm tắt:
+
+1. Tạo project miễn phí tại [supabase.com](https://supabase.com)
+2. Chạy lần lượt [supabase/schema.sql](supabase/schema.sql) rồi [supabase/migration_v2.sql](supabase/migration_v2.sql) trong SQL Editor
+3. Copy `.env.example` thành `.env.local`, điền `VITE_SUPABASE_URL` và `VITE_SUPABASE_ANON_KEY` từ Project Settings → API
+
+## Build & Deploy
+
+```bash
+npm run build
+```
+
+App là một SPA tĩnh (Vite + React), có thể deploy trực tiếp lên Vercel/Netlify — build command `npm run build`, output directory `dist`. Nhớ khai báo lại 2 biến môi trường Supabase ở trên trong phần Environment Variables của nền tảng deploy.
+
+## Công nghệ
+
+React 19 · TypeScript · Vite · Tailwind CSS v4 · Recharts · Supabase · vite-plugin-pwa
